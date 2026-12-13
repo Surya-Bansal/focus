@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Focus Nook self-test</title>
+<!-- Development aid: runs the rule checks. The app itself runs them with ?selftest. -->
+<style>
+  body { margin: 16px; background: #fff7ea; color: #3f2e24; font: 14px/1.5 Consolas, monospace; white-space: pre-wrap; }
+</style>
+<pre id="selftest">running</pre>
+<script>
+  window.__errors = [];
+  window.addEventListener('error', (e) => window.__errors.push(e.message + ' (line ' + e.lineno + ')'));
+</script>
+<script src="../js/raster.js"></script>
+<script src="../js/buddy.js"></script>
+<script src="../js/items.js"></script>
+<script src="../js/scene.js"></script>
+<script src="../js/core.js"></script>
+<script src="../js/store.js"></script>
+<script src="../js/audio.js"></script>
+<script src="../js/selftest.js"></script>
+<script>
+  try {
+    window.FN.selftest.run();
+  } catch (e) {
+    document.getElementById('selftest').textContent = 'CRASH ' + (e && e.stack || e);
+  }
+</script>

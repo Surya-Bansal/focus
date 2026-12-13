@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Focus Nook sheet</title>
+<!-- Development aid: draws every buddy skin and pose at large scale. -->
+<style>
+  body { margin: 0; background: #f6e7d3; }
+  canvas { display: block; image-rendering: pixelated; }
+</style>
+<canvas id="sheet"></canvas>
+<script>
+  window.__errors = [];
+  window.addEventListener('error', (e) => window.__errors.push(e.message + ' (line ' + e.lineno + ')'));
+</script>
+<script src="../js/raster.js"></script>
+<script src="../js/buddy.js"></script>
+<script src="../js/items.js"></script>
+<script src="../js/scene.js"></script>
+<script src="sheet.js"></script>

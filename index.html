@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Focus Nook</title>
+  <meta name="description" content="A tiny friend who knits while you focus. Set a timer, put your phone down, and furnish the nook with the yarn you earn.">
+  <meta name="theme-color" content="#FFF7EA">
+  <meta name="color-scheme" content="light">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Nook">
+  <link rel="stylesheet" href="css/style.css?v=2">
+</head>
+<body>
+  <script>
+    // keeps any start-up error where the self-test can report it
+    window.__errors = [];
+    window.addEventListener('error', (e) => window.__errors.push(e.message + ' (' + (e.filename || '') + ':' + e.lineno + ')'));
+  </script>
+  <!-- line icons; the currency icons are drawn as pixels by the app -->
+  <svg xmlns="http://www.w3.org/2000/svg" hidden aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7v8.5a1 1 0 0 1-1 1H15v-6H9v6H4.5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5.5 8h13l1 12.5h-15zM9 8V7a3 3 0 0 1 6 0v1"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5S4.8 16 3 11.8A5 5 0 0 1 12 7a5 5 0 0 1 9 4.8C19.2 16 12 20.5 12 20.5z"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V6M19 20v-9"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24"><path d="M3 5.5h18v13H3zM12 12h7v4.5h-7z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 16v-5a5.5 5.5 0 0 1 11 0v5l1.5 2H5zM10 20.5a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 3V1.5M12 22.5V21M3 12H1.5M22.5 12H21M5.6 5.6 4.5 4.5M19.5 19.5l-1.1-1.1M5.6 18.4l-1.1 1.1M19.5 4.5l-1.1 1.1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 19.5c1.5-3.3 4-5 7-5s5.5 1.7 7 5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  </svg>
+
+  <div class="app" id="app" data-page="home">
+    <header class="top">
+      <button class="brand" data-nav="home" aria-label="Focus Nook, home">
+        <canvas class="px-icon brand-mark" data-icon="yarn" width="30" height="30" aria-hidden="true"></canvas>
+        <span>Focus Nook</span>
+      </button>
+      <div class="wallet">
+        <button class="chip" data-nav="room" data-token="yarn" aria-label="Yarn, opens the nook shop">
+          <canvas class="px-icon" data-icon="yarn" width="30" height="30" aria-hidden="true"></canvas>
+          <span data-out="yarn">0</span>
+        </button>
+        <button class="chip" data-nav="room" data-token="gold" aria-label="Golden yarn, opens the nook shop">
+          <canvas class="px-icon" data-icon="gold" width="30" height="30" aria-hidden="true"></canvas>
+          <span data-out="gold">0</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="people" id="peopleBar" role="region" aria-label="Profiles">
+      <div class="people-list" id="peopleList"></div>
+      <button type="button" class="sync-pill" id="syncPill" data-nav="settings" hidden></button>
+    </div>
+
+    <nav class="tabs" aria-label="Pages">
+      <button data-nav="home"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
+      <button data-nav="room"><svg class="ico" aria-hidden="true"><use href="#i-bag"/></svg><span>Nook</span></button>
+      <button data-nav="buddy"><svg class="ico" aria-hidden="true"><use href="#i-heart"/></svg><span data-out="buddyName">Purl</span></button>
+      <button data-nav="stats"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Stats</span></button>
+      <button data-nav="settings"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></button>
+    </nav>
+
+    <main class="layout">
+      <section class="stage-col" id="stageCol">
+        <div class="stage-card" id="stageCard">
+          <canvas id="stage" role="img" aria-label="Purl's nook"></canvas>
+          <div class="bubble" id="bubble" hidden></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <!-- HOME -->
+        <div class="page" data-page="home">
+          <div class="card" id="setup">
+            <label class="field">
+              <span class="label">Working on</span>
+              <input class="input" id="task" maxlength="60" autocomplete="off" placeholder="Anything you like">
+            </label>
+            <div class="chips" id="recent"></div>
+            <div class="field">
+              <span class="label">For</span>
+              <div class="chips" id="presets"></div>
+              <div class="stepper">
+                <button type="button" data-act="minus" aria-label="Five minutes less">&minus;</button>
+                <output id="minutes" aria-live="polite">25 min</output>
+                <button type="button" data-act="plus" aria-label="Five minutes more">+</button>
+              </div>
+            </div>
+            <button class="btn primary big" data-act="start">
+              <svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>
+              <span>Start focusing</span>
+            </button>
+          </div>
+
+          <div class="card session" id="session" hidden>
+            <p class="eyebrow" id="sessTask">Focusing</p>
+            <div class="clock" id="clock" role="timer" aria-live="off">25:00</div>
+            <p class="status" id="sessStatus">Purl is knitting.</p>
+            <div class="bar"><div class="bar-fill" id="barFill"></div></div>
+            <p class="sub" id="peeks"></p>
+            <label class="field">
+              <span class="label">Sound</span>
+              <select class="input" id="soundSelect"></select>
+            </label>
+            <div class="row wrap">
+              <button class="btn" data-act="keepawake" id="wakeBtn">
+                <svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg><span>Keep screen on</span>
+              </button>
+              <button class="btn" data-act="pip" id="pipBtn" hidden>
+                <svg class="ico" aria-hidden="true"><use href="#i-pip"/></svg><span>Float on top</span>
+              </button>
+            </div>
+            <button class="btn quiet small" data-act="leave" id="leaveBtn">
+              <svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg><span>End early</span>
+            </button>
+            <button class="btn quiet small" data-act="skip" id="skipBtn" hidden>Skip break</button>
+          </div>
+
+          <div class="card today" id="today">
+            <div class="today-grid">
+              <div><span class="big" data-out="todayMin">0</span><span class="sub">min today</span></div>
+              <div><span class="big" data-out="todaySessions">0</span><span class="sub">sessions</span></div>
+              <div><span class="big" data-out="streak">0</span><span class="sub" data-out="streakLabel">day streak</span></div>
+            </div>
+            <div class="bar"><div class="bar-fill goal" id="goalFill"></div></div>
+            <p class="sub" data-out="goalLine"></p>
+          </div>
+        </div>
+
+        <!-- NOOK (room and shop) -->
+        <div class="page" data-page="room" hidden>
+          <div class="card">
+            <h2>Decorate the nook</h2>
+            <p class="sub">Focus to earn yarn, then spend it here. Tap a spot in the room or pick one below.</p>
+            <div class="chips wrap" id="slots"></div>
+          </div>
+          <div class="card">
+            <h3 id="slotTitle">Window</h3>
+            <ul class="items" id="items"></ul>
+          </div>
+        </div>
+
+        <!-- BUDDY -->
+        <div class="page" data-page="buddy" hidden>
+          <div class="card">
+            <h2>Your buddy</h2>
+            <label class="field">
+              <span class="label">Name</span>
+              <input class="input" id="buddyName" maxlength="16" autocomplete="off">
+            </label>
+          </div>
+          <div class="card">
+            <h3>Look</h3>
+            <p class="sub">Every look is free. Switch any time.</p>
+            <div class="skins" id="skins"></div>
+          </div>
+          <div class="card">
+            <h3>The scarf</h3>
+            <p class="sub" id="scarfLine"></p>
+          </div>
+        </div>
+
+        <!-- STATS -->
+        <div class="page" data-page="stats" hidden>
+          <div class="stat-grid">
+            <div class="card stat"><span class="big" data-out="streak2">0</span><span class="sub">day streak</span><span class="tiny" data-out="bestStreak"></span></div>
+            <div class="card stat"><span class="big" data-out="totalHours">0</span><span class="sub">hours focused</span></div>
+            <div class="card stat"><span class="big" data-out="totalSessions">0</span><span class="sub">sessions</span></div>
+            <div class="card stat"><span class="big" data-out="totalUnbroken">0</span><span class="sub">unbroken</span></div>
+          </div>
+          <div class="card">
+            <h3>This week</h3>
+            <div class="week" id="week"></div>
+          </div>
+          <div class="card">
+            <h3>Recent sessions</h3>
+            <ul class="log" id="log"></ul>
+          </div>
+        </div>
+
+        <!-- SETTINGS -->
+        <div class="page" data-page="settings" hidden>
+          <form class="card" id="settingsForm">
+            <h2>Settings</h2>
+
+            <h3 class="group">Focus</h3>
+            <label class="field">
+              <span class="label">Ending early</span>
+              <select class="input" data-set="earlyExit">
+                <option value="half">Keep half the yarn, buddy gets sad</option>
+                <option value="none">Keep none, buddy gets very sad</option>
+                <option value="all">Keep it all, buddy is fine</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" data-set="breaks"> Offer a break after a session</label>
+            <div class="two">
+              <label class="field"><span class="label">Short break, minutes</span><input class="input" type="number" min="1" max="30" data-set="shortBreak"></label>
+              <label class="field"><span class="label">Long break, minutes</span><input class="input" type="number" min="5" max="45" data-set="longBreak"></label>
+            </div>
+            <label class="field">
+              <span class="label">Daily goal</span>
+              <select class="input" data-set="dailyGoal">
+                <option value="30">30 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="100">1 hour 40</option>
+                <option value="150">2 hours 30</option>
+                <option value="200">3 hours 20</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="label">Distractions to avoid</span>
+              <input class="input" data-set="distractions" placeholder="Instagram, YouTube" autocomplete="off">
+            </label>
+
+            <h3 class="group">Sound</h3>
+            <label class="field">
+              <span class="label">Soundscape</span>
+              <select class="input" id="soundSetting" data-set="sound"></select>
+            </label>
+            <label class="field">
+              <span class="label">Volume</span>
+              <input type="range" min="0" max="1" step="0.05" data-set="volume">
+            </label>
+            <label class="check"><input type="checkbox" data-set="sfx"> Sound effects</label>
+
+            <h3 class="group">Screen and alerts</h3>
+            <label class="check"><input type="checkbox" data-set="keepAwake"> Keep the screen on during a session</label>
+            <label class="check"><input type="checkbox" data-set="nightTint"> Dim the room in the evening</label>
+            <label class="check"><input type="checkbox" data-set="notifications"> Notify me when a session ends</label>
+
+            <h3 class="group">Shared database</h3>
+            <p class="sub">Sync everyone's profiles across devices with a free Supabase project. Run <b>supabase/schema.sql</b> once in the SQL editor, then paste the URL and anon key below.</p>
+            <label class="field">
+              <span class="label">Supabase URL</span>
+              <input class="input" id="sbUrl" autocomplete="off" spellcheck="false" placeholder="https://xxxx.supabase.co">
+            </label>
+            <label class="field">
+              <span class="label">Supabase anon key</span>
+              <input class="input" id="sbKey" autocomplete="off" spellcheck="false" placeholder="eyJ...">
+            </label>
+            <div class="row wrap">
+              <button type="button" class="btn primary" data-act="syncConnect" id="syncConnectBtn">Connect</button>
+              <button type="button" class="btn" data-act="syncNow" id="syncNowBtn" hidden>Sync now</button>
+              <button type="button" class="btn quiet" data-act="syncDisconnect" id="syncDiscBtn" hidden>Disconnect</button>
+            </div>
+            <p class="sub sync-status" id="syncStatus">On this device only.</p>
+            <p class="sync-err" id="syncError" hidden></p>
+
+            <h3 class="group">Your data</h3>
+            <p class="sub">Saves on this device and syncs when connected. A backup exports this person's profile.</p>
+            <div class="row wrap">
+              <button type="button" class="btn" data-act="export">Save a backup</button>
+              <button type="button" class="btn" data-act="import">Restore a backup</button>
+              <button type="button" class="btn danger" data-act="reset">Start over</button>
+            </div>
+            <input type="file" id="importFile" accept="application/json,.json" hidden>
+
+            <h3 class="group">This app</h3>
+            <button type="button" class="btn" data-act="install" id="installBtn" hidden>
+              <svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Install Focus Nook</span>
+            </button>
+            <p class="sub" id="installHint" hidden></p>
+            <p class="sub">Focus Nook 1.0. Original art, sound and code. Free for everything.</p>
+            <p class="sub"><a class="credit-link" href="https://github.com/Surya-Bansal/focus" target="_blank" rel="noopener">Made by Surya Bansal</a></p>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="overlay" id="overlay" hidden>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div>
+  </div>
+  <pre id="selftest" hidden></pre>
+
+  <!-- v=2 is raised whenever these files change, so browsers fetch the new copy -->
+  <script src="js/raster.js?v=1"></script>
+  <script src="js/buddy.js?v=1"></script>
+  <script src="js/items.js?v=1"></script>
+  <script src="js/scene.js?v=1"></script>
+  <script src="js/core.js?v=1"></script>
+  <script src="js/store.js?v=2"></script>
+  <script src="js/audio.js?v=1"></script>
+  <script src="js/pip.js?v=1"></script>
+  <script src="js/selftest.js?v=2"></script>
+  <script src="js/app.js?v=2"></script>
+</body>
+</html>

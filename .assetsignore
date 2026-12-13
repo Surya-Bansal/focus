@@ -1,0 +1,8 @@
+.git
+.gitignore
+config.local.js
+wrangler.jsonc
+supabase
+dev
+tools
+*.md
