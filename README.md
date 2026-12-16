@@ -8,7 +8,9 @@ fire basket.
 It is a free, standalone web app in the spirit of Focus Friend. Everything in it
 is unlocked by playing, and nothing is for sale.
 
-## Run it
+website: https://focus.mydietlog.com/
+
+## Run it LOCALLY:
 
 - **Quickest:** double-click `index.html`. It opens straight from the folder.
 - **With a link:** run `python tools\serve.py` and open http://127.0.0.1:8770.
