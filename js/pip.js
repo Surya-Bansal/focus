@@ -31,6 +31,8 @@
       }
     }
     style.textContent += 'body{margin:0;overflow:hidden}';
+    // the small window takes the appearance the main page has
+    win.document.documentElement.dataset.theme = document.documentElement.dataset.theme || 'light';
     win.document.head.appendChild(style);
     win.document.body.className = 'pip';
     win.document.body.innerHTML = '<div class="pip-card"><canvas id="pipStage"></canvas><div class="pip-time" id="pipTime"></div></div>';

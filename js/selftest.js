@@ -155,6 +155,8 @@
     check('an unowned room item falls back to the starter', s.room.window, 'win-square');
     check('an unknown skin falls back', s.buddy.skin, 'purl');
     check('an unknown rule falls back', s.settings.earlyExit, 'half');
+    check('an unknown appearance falls back', C.normalize({ settings: { appearance: 'neon' } }).settings.appearance, 'system');
+    check('a saved appearance is kept', C.normalize({ settings: { appearance: 'dark' } }).settings.appearance, 'dark');
     check('a broken session is dropped', s.session, null);
     s = C.normalize({ session: { phase: 'focus', endAt: 5, startedAt: 1, minutes: 1, task: '', peeks: 0, hiddenAt: null, yarn: '#000' } });
     truthy('a live session survives a reload', s.session && s.session.endAt === 5);

@@ -176,6 +176,20 @@
     if (NS.pip.isOpen()) NS.pip.fit();
   }
 
+  /* ---------- appearance ---------- */
+  // "system" follows the phone or computer setting, so the page also changes when that does.
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => (state.settings.appearance === 'system' ? systemDark.matches : state.settings.appearance === 'dark');
+  function applyTheme() {
+    const dark = isDark();
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    const meta = $('#themeColor');
+    if (meta) meta.content = dark ? '#17120F' : '#FFF7EA';
+  }
+  systemDark.addEventListener('change', () => {
+    if (state.settings.appearance === 'system') applyTheme();
+  });
+
   /* ---------- the scene ---------- */
   function moodAt(t) {
     if (moodUntil && t >= moodUntil) {
@@ -200,7 +214,8 @@
       yarn: s ? s.yarn : lastYarn,
       since: moodSince,
       workAtStop,
-      bucket,
+      // in the dark appearance the nook is shown by lamplight, unless the room dimming is switched off
+      bucket: isDark() && state.settings.nightTint ? 'night' : bucket,
       lampOn: state.settings.nightTint,
       rain: Audio.current() === 'rain',
       highlight: room ? I.slotById[selectedSlot].area : null,
@@ -533,6 +548,7 @@
     lastYarn = state.session ? state.session.yarn : C.YARNS[0];
     Audio.setVolume(state.settings.volume);
     Audio.setSfx(state.settings.sfx);
+    applyTheme();
     renderPeople();
     renderWallet();
     renderToday();
@@ -948,6 +964,7 @@
       syncWakeLock();
     }
     if (key === 'dailyGoal') renderToday();
+    if (key === 'appearance') applyTheme();
   }
 
   /* ---------- device features ---------- */
@@ -1065,6 +1082,7 @@
         duration = stepsOf5(state.settings.minutes);
         Audio.setVolume(state.settings.volume);
         Audio.setSfx(state.settings.sfx);
+        applyTheme();
         go('settings');
         renderSettings();
         renderChrome();
@@ -1287,6 +1305,7 @@
 
   /* ---------- start ---------- */
   function boot() {
+    applyTheme();
     Audio.setVolume(state.settings.volume);
     Audio.setSfx(state.settings.sfx);
     drawIcons(document);

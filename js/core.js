@@ -12,6 +12,7 @@
   const MIN_BREAK_SESSION = 15;     // sessions under this do not offer a break
   const MILESTONES = { 3: 1, 7: 2, 14: 3, 30: 5, 60: 8, 100: 12 };
   const EARLY_EXIT = { half: 0.5, none: 0, all: 1 };
+  const APPEARANCE = { system: true, light: true, dark: true };
   const YARNS = ['#E8607A', '#F2C14E', '#6FA8DC', '#7CC67E', '#B98BD8', '#EF8354'];
 
   const DEFAULTS = {
@@ -28,6 +29,7 @@
     volume: 0.6,
     sfx: true,
     nightTint: true,
+    appearance: 'system', // system | light | dark
     distractions: '',
   };
 
@@ -256,6 +258,7 @@
     s.wallet = { yarn: Math.max(0, Math.floor(Number(raw.wallet && raw.wallet.yarn) || 0)), gold: Math.max(0, Math.floor(Number(raw.wallet && raw.wallet.gold) || 0)) };
     s.settings = Object.assign({}, DEFAULTS, raw.settings && typeof raw.settings === 'object' ? raw.settings : {});
     if (EARLY_EXIT[s.settings.earlyExit] === undefined) s.settings.earlyExit = 'half';
+    if (!APPEARANCE[s.settings.appearance]) s.settings.appearance = 'system';
     s.owned = Array.isArray(raw.owned) ? raw.owned.filter((id) => I.byId[id] && I.byId[id].draw) : [];
     STARTERS.forEach((id) => { if (!s.owned.includes(id)) s.owned.push(id); });
     s.room = {};

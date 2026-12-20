@@ -53,6 +53,8 @@ in the buddy's message when you come back early.
   all made in the browser. No recordings. On iPhone a soundscape asks the phone
   to treat it as media playback, so the Ring/Silent switch leaves it alone.
 - **Stats:** streak, hours, unbroken count, a week chart, recent sessions.
+- **Dark mode:** Settings → Appearance follows the device, or stays light or
+  dark. In dark, the nook is shown by lamplight.
 - **Profiles:** tap `+ Add` at the top and type a name to create an individual
   profile with its own buddy, nook, streak and yarn.
 - **Sync:** optional free Supabase sync keeps everyone's profiles in sync across
@@ -87,7 +89,7 @@ Add these to the address:
 
 - `?demo=1` two sample profiles (`Surya` and `Sahi`) with furnished nooks and history
 - `?fresh=1` a clean start
-- `?selftest=1` runs the 84 rule, profile, sync and sound checks and prints them
+- `?selftest=1` runs the 86 rule, profile, sync and sound checks and prints them
 
 Demo and fresh modes leave local storage and the database untouched.
 
@@ -105,7 +107,7 @@ js/store.js         local profiles and Supabase sync
 js/audio.js         soundscapes and effects
 js/pip.js           the floating window
 js/app.js           the screens
-js/selftest.js      the 84 rule, profile, sync and sound checks
+js/selftest.js      the 86 rule, profile, sync and sound checks
 supabase/schema.sql Supabase table, RLS policy and grants
 wrangler.jsonc      Cloudflare Workers static-assets config
 .assetsignore       excludes dev, tools, docs and local config from deploys

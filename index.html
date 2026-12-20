@@ -5,8 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Focus Nook</title>
   <meta name="description" content="A tiny friend who knits while you focus. Set a timer, put your phone down, and furnish the nook with the yarn you earn.">
-  <meta name="theme-color" content="#FFF7EA">
-  <meta name="color-scheme" content="light">
+  <meta name="theme-color" id="themeColor" content="#FFF7EA">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // the saved appearance is applied before anything is painted, so the page does not flash
+    (function () {
+      try {
+        var book = JSON.parse(localStorage.getItem('focus-nook-profiles') || 'null');
+        var p = book && book.profiles && book.profiles[book.active];
+        var saved = p && p.data && p.data.settings ? p.data.settings.appearance : '';
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -14,7 +28,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Nook">
-  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
   <script>
@@ -236,6 +250,14 @@
             <label class="check"><input type="checkbox" data-set="sfx"> Sound effects</label>
 
             <h3 class="group">Screen and alerts</h3>
+            <label class="field">
+              <span class="label">Appearance</span>
+              <select class="input" data-set="appearance">
+                <option value="system">Follow this device</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </label>
             <label class="check"><input type="checkbox" data-set="keepAwake"> Keep the screen on during a session</label>
             <label class="check"><input type="checkbox" data-set="nightTint"> Dim the room in the evening</label>
             <label class="check"><input type="checkbox" data-set="notifications"> Notify me when a session ends</label>
@@ -290,11 +312,11 @@
   <script src="js/buddy.js?v=1"></script>
   <script src="js/items.js?v=1"></script>
   <script src="js/scene.js?v=1"></script>
-  <script src="js/core.js?v=1"></script>
+  <script src="js/core.js?v=2"></script>
   <script src="js/store.js?v=2"></script>
   <script src="js/audio.js?v=3"></script>
-  <script src="js/pip.js?v=1"></script>
-  <script src="js/selftest.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/pip.js?v=2"></script>
+  <script src="js/selftest.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>
