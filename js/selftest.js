@@ -271,11 +271,29 @@
     return window.__selftest;
   }
 
+  // Sound takes a moment to render, so these checks arrive after the others and the list prints again.
+  // The render goes through the same path as the live player, so a soundscape that never fades in fails here.
+  async function audio() {
+    if (!NS.Audio || !NS.Audio.render) return window.__selftest;
+    for (const s of NS.Audio.LIST) {
+      if (s.id === 'off') continue;
+      const name = `the ${s.id} soundscape reaches the speakers`;
+      try {
+        const m = await NS.Audio.render(s.id, 2, 0.6);
+        results.push({ name, ok: m.rms > 0.01 && m.peak < 1, got: [Number(m.rms.toFixed(3)), Number(m.peak.toFixed(3))], want: 'some sound, below full scale' });
+      } catch (e) {
+        results.push({ name, ok: false, got: String(e), want: 'some sound, below full scale' });
+      }
+    }
+    return report();
+  }
+
   NS.selftest = {
     run() {
       results.length = 0;
       run();
       return report();
     },
+    audio,
   };
 })();

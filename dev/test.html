@@ -21,6 +21,7 @@
 <script>
   try {
     window.FN.selftest.run();
+    window.FN.selftest.audio();
   } catch (e) {
     document.getElementById('selftest').textContent = 'CRASH ' + (e && e.stack || e);
   }

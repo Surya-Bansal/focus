@@ -1319,6 +1319,7 @@
     if (params.has('selftest')) {
       $('#selftest').hidden = false;
       NS.selftest.run();
+      NS.selftest.audio();
     }
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
       navigator.serviceWorker.register('sw.js').catch(() => {});

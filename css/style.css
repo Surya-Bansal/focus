@@ -175,6 +175,8 @@ p { margin: 0 0 10px; }
 .sheet-err { margin: -4px 0 10px; color: var(--danger); font-size: 13px; font-weight: 700; }
 .credit-link { color: var(--teal-dark); font-weight: 700; text-decoration: none; }
 .credit-link:hover { text-decoration: underline; }
+.sound-hint { display: none; margin-top: -4px; }
+@media (pointer: coarse) { .sound-hint { display: block; } }
 
 /* ---------- tabs ---------- */
 .tabs {

@@ -16,14 +16,20 @@
 
   let ctx = null;
   let master = null;
+  let limiter = null;
   let ambient = null;
   let sfxBus = null;
   let volume = 0.6;
   let sfxOn = true;
   let running = null;      // the soundscape that is playing
   let timer = 0;
+  let releaseTimer = 0;
+  let keeper = null;
 
   const LOOKAHEAD = 1.6;   // seconds of events planned ahead, so a throttled tab keeps the sound going
+  const LOOKAHEAD_HIDDEN = 12; // a hidden page has its timers slowed down, so it plans further ahead
+  // Each soundscape and effect is drawn at a low level. This brings them up to a normal listening level.
+  const LEVEL = 2.2;
   const freq = (midi) => 440 * 2 ** ((midi - 69) / 12);
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -228,7 +234,87 @@
     }
     return g;
   }
+  // One soundscape on a context: its own volume, fading in from silence, and its beds and events.
+  // The live player and the render for the self-test both go through here.
+  function scape(id, ac, dest, bufs) {
+    const out = ac.createGain();
+    out.gain.value = 0;
+    out.connect(dest);
+    out.gain.setValueAtTime(0, ac.currentTime);
+    out.gain.linearRampToValueAtTime(1, ac.currentTime + 0.6);
+    return { out, plan: build(id, ac, out, bufs) };
+  }
 
+  /* ---------- phones ---------- */
+  // iPhone treats sound made with the audio tools as a quiet "ambient" sound, which the Ring/Silent
+  // switch mutes. Naming it media playback keeps it audible and lets it run with the screen locked.
+  const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let forceKeeper = false;   // lets the fallback below be tried on other devices
+  function sessionType(value) {
+    try {
+      const s = navigator.audioSession;
+      if (s && s.type !== value) s.type = value;
+    } catch (e) {
+      // the browser refused: sound follows the phone's usual rules
+    }
+  }
+  // A tenth of a second of silence as a WAV file. Older iPhones have no setting for the playback type,
+  // and playing this alongside moves the page onto the media channel too.
+  function silentClip() {
+    const bytes = new Uint8Array(44 + 800);
+    const put = (at, n) => { for (let i = 0; i < 4; i++) bytes[at + i] = (n >>> (i * 8)) & 255; };
+    bytes.set([0x52, 0x49, 0x46, 0x46]); put(4, 36 + 800); bytes.set([0x57, 0x41, 0x56, 0x45], 8);
+    bytes.set([0x66, 0x6d, 0x74, 0x20], 12); put(16, 16);
+    bytes[20] = 1; bytes[22] = 1; put(24, 8000); put(28, 16000); bytes[32] = 2; bytes[34] = 16;
+    bytes.set([0x64, 0x61, 0x74, 0x61], 36); put(40, 800);
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 4096) text += String.fromCharCode.apply(null, bytes.subarray(i, i + 4096));
+    return 'data:audio/wav;base64,' + btoa(text);
+  }
+  function keeperStart() {
+    if (!forceKeeper && !(isIOS && !navigator.audioSession)) return;
+    if (!keeper) {
+      keeper = document.createElement('audio');
+      keeper.loop = true;
+      keeper.setAttribute('playsinline', '');
+      keeper.src = silentClip();
+      // The lock screen can pause it. Starting it again keeps the sound on the media channel.
+      keeper.addEventListener('pause', () => { if (running) keeper.play().catch(() => {}); });
+    }
+    keeper.play().catch(() => {});
+  }
+  function keeperStop() {
+    if (keeper && !keeper.paused) keeper.pause();
+  }
+  // The end-of-session chime follows a stop, so the phone stays on media playback a little longer.
+  function releaseOutput() {
+    releaseTimer = 0;
+    if (running) return;
+    keeperStop();
+    sessionType('auto');
+  }
+  function releaseSoon() {
+    clearTimeout(releaseTimer);
+    releaseTimer = setTimeout(releaseOutput, 8000);
+  }
+  // Lay out more events at once when the page is hidden, before its timers slow down.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running && running.step) running.step();
+  });
+
+  // A slider feels right when it follows a curve: quiet stays quiet and the top is loud.
+  const masterGain = (v) => v * v * 0.8;
+  // a limiter at the end, so the loud moments stay clean at full volume
+  function makeLimiter(ac) {
+    const lim = ac.createDynamicsCompressor();
+    lim.threshold.value = -6;
+    lim.knee.value = 6;
+    lim.ratio.value = 12;
+    lim.attack.value = 0.003;
+    lim.release.value = 0.25;
+    return lim;
+  }
   /* ---------- the live player ---------- */
   function ensure() {
     if (ctx) return ctx;
@@ -236,22 +322,29 @@
     if (!AC) return null;
     ctx = new AC();
     master = ctx.createGain();
-    master.connect(ctx.destination);
+    master.gain.value = masterGain(volume);
+    limiter = makeLimiter(ctx);
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
     ambient = ctx.createGain();
     ambient.gain.value = 0;
     ambient.connect(master);
     sfxBus = ctx.createGain();
-    sfxBus.gain.value = 0.5;
+    sfxBus.gain.value = LEVEL * 0.8;
     sfxBus.connect(master);
-    applyVolume();
+    // Safari leaves the context "interrupted" after a trip to the background.
+    ctx.onstatechange = () => { if (ctx && ctx.state !== 'running') unlock(); };
     return ctx;
   }
+  // A new setting glides in, so moving the slider does not crackle.
   function applyVolume() {
-    if (master) master.gain.value = volume * volume * 0.9;
+    if (master && ctx) master.gain.setTargetAtTime(masterGain(volume), ctx.currentTime, 0.03);
   }
   function unlock() {
     const c = ensure();
-    if (c && c.state === 'suspended') c.resume().catch(() => {});
+    // "suspended" and Safari's "interrupted" both clear up with a resume inside a tap
+    if (c && c.state !== 'running') c.resume().catch(() => {});
+    if (running) keeperStart();
   }
   function teardown() {
     if (!running) return;
@@ -265,22 +358,24 @@
     setTimeout(() => r.stopAll(), 800);
   }
   function play(id) {
-    const c = ensure();
     if (!id || id === 'off') {
       stop();
       return;
     }
     if (running && running.id === id) return;
     teardown();
+    // Before anything sounds, so the first notes are audible on a phone with the silent switch on.
+    sessionType('playback');
+    clearTimeout(releaseTimer);
+    releaseTimer = 0;
+    keeperStart();
+    const c = ensure();
     if (!c) return;
     unlock();
     if (!NS.Audio.buffers) {
       NS.Audio.buffers = { white: noise(c, 'white'), brown: noise(c, 'brown'), pink: noise(c, 'pink') };
     }
-    const out = ctx.createGain();
-    out.gain.value = 0;
-    out.connect(ambient);
-    const plan = build(id, ctx, out, NS.Audio.buffers);
+    const { out, plan } = scape(id, ctx, ambient, NS.Audio.buffers);
     const r = { id, out, stopAll: () => {} };
     const live = plan.beds.map((b) => b.src);
     r.stopAll = () => {
@@ -290,14 +385,14 @@
       }
     };
     ambient.gain.cancelScheduledValues(ctx.currentTime);
-    ambient.gain.setTargetAtTime(1, ctx.currentTime, 0.25);
+    ambient.gain.setTargetAtTime(LEVEL, ctx.currentTime, 0.25);
     running = r;
     // lay out music bars and random events just ahead of the play head
     let nexts = plan.events.map((e) => ({ e, next: ctx.currentTime + rand(0.05, 0.4) }));
     let barAt = ctx.currentTime + 0.12;
     const step = () => {
       if (running !== r || ctx.state !== 'running') return;
-      const until = ctx.currentTime + LOOKAHEAD;
+      const until = ctx.currentTime + (document.hidden ? LOOKAHEAD_HIDDEN : LOOKAHEAD);
       for (const n of nexts) {
         while (n.next < until) {
           n.e.fire(n.next);
@@ -312,12 +407,14 @@
         }
       }
     };
+    r.step = step;
     step();
     timer = setInterval(step, 250);
   }
   function stop() {
     if (running) teardown();
     if (ambient && ctx) ambient.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+    releaseSoon();
   }
   function resume() {
     unlock();
@@ -361,13 +458,21 @@
   function sfx(name) {
     if (!sfxOn || !SFX[name]) return;
     const c = ensure();
-    if (!c || c.state !== 'running') return;
-    try {
-      SFX[name](c.currentTime + 0.005);
-    } catch (e) {
-      // a closed context: the effect is simply skipped
-    }
+    if (!c) return;
+    const fire = () => {
+      if (ctx !== c || c.state !== 'running') return;
+      try {
+        SFX[name](c.currentTime + 0.005);
+      } catch (e) {
+        // a closed context: the effect is simply skipped
+      }
+    };
+    if (c.state === 'running') fire();
+    // A sound asked for while the phone is waking up plays as soon as the context runs.
+    else c.resume().then(fire, () => {});
   }
+
+  const currentId = () => (running ? running.id : 'off');
 
   NS.Audio = {
     LIST,
@@ -377,17 +482,62 @@
     resume,
     setVolume,
     sfx,
-    current: () => (running ? running.id : 'off'),
+    current: currentId,
     setSfx: (on) => { sfxOn = !!on; },
     setVolumeValue: setVolume,
-    // Renders a soundscape without speakers, for the self-test.
-    async render(id, seconds) {
+    // For checking the loudness without speakers: the peak and average of what leaves the app.
+    async meter(seconds) {
+      if (!ensure()) return null;
+      const an = ctx.createAnalyser();
+      an.fftSize = 2048;
+      limiter.connect(an);
+      const buf = new Float32Array(an.fftSize);
+      let peak = 0;
+      let sum = 0;
+      let n = 0;
+      const until = performance.now() + (seconds || 1) * 1000;
+      while (performance.now() < until) {
+        await new Promise((done) => setTimeout(done, 25));
+        an.getFloatTimeDomainData(buf);
+        for (let i = 0; i < buf.length; i++) {
+          const a = Math.abs(buf[i]);
+          if (a > peak) peak = a;
+          sum += buf[i] * buf[i];
+          n++;
+        }
+      }
+      limiter.disconnect(an);
+      return { peak, rms: Math.sqrt(sum / n) };
+    },
+    debug: {
+      state: () => ({
+        context: ctx ? ctx.state : 'none',
+        running: currentId(),
+        volume,
+        session: (navigator.audioSession && navigator.audioSession.type) || null,
+        keeper: keeper ? { paused: keeper.paused, time: keeper.currentTime, ready: keeper.readyState, error: keeper.error ? keeper.error.code : null } : null,
+        isIOS,
+      }),
+      forceKeeper: (on) => { forceKeeper = !!on; },
+      // puts the context in the state a phone leaves it in after a trip to the background
+      suspend: () => (ctx ? ctx.suspend().catch(() => {}) : null),
+    },
+    // Renders a soundscape without speakers, for the self-test. With a volume it goes through the
+    // same level, volume and limiter as the live player, so the numbers are what leaves the app.
+    async render(id, seconds, vol) {
       const rate = 44100;
       const oc = new OfflineAudioContext(1, Math.ceil(rate * seconds), rate);
-      const out = oc.createGain();
-      out.gain.value = 1;
-      out.connect(oc.destination);
-      const plan = build(id, oc, out, { white: noise(oc, 'white'), brown: noise(oc, 'brown'), pink: noise(oc, 'pink') });
+      let dest = oc.destination;
+      if (vol != null) {
+        const level = oc.createGain();
+        level.gain.value = LEVEL;
+        const m = oc.createGain();
+        m.gain.value = masterGain(vol);
+        level.connect(m);
+        m.connect(makeLimiter(oc)).connect(dest);
+        dest = level;
+      }
+      const { plan } = scape(id, oc, dest, { white: noise(oc, 'white'), brown: noise(oc, 'brown'), pink: noise(oc, 'pink') });
       if (plan.bars) plan.bars(0.05, Math.ceil(seconds / ((60 / 74) * 4)) + 1);
       let nexts = plan.events.map((e) => ({ e, next: rand(0.05, 0.4) }));
       for (const n of nexts) while (n.next < seconds) { n.e.fire(n.next); n.next += rand(n.e.gap[0], n.e.gap[1]); }
